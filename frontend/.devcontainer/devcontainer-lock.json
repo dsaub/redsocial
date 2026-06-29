@@ -1,0 +1,14 @@
+{
+  "features": {
+    "ghcr.io/devcontainers-extra/features/pnpm:2": {
+      "version": "2.0.5",
+      "resolved": "ghcr.io/devcontainers-extra/features/pnpm@sha256:694c2b6182435c9e9c06f6071728b087c1181b38c18cecf0defe2ab8c11cddd6",
+      "integrity": "sha256:694c2b6182435c9e9c06f6071728b087c1181b38c18cecf0defe2ab8c11cddd6"
+    },
+    "ghcr.io/postfinance/devcontainer-features/opencode:1": {
+      "version": "1.0.0",
+      "resolved": "ghcr.io/postfinance/devcontainer-features/opencode@sha256:3f9857e8013bafcaa802a3983313fdf62d36952d40ce0b2a94a287b1f57ab80f",
+      "integrity": "sha256:3f9857e8013bafcaa802a3983313fdf62d36952d40ce0b2a94a287b1f57ab80f"
+    }
+  }
+}

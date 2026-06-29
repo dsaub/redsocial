@@ -1,0 +1,62 @@
+# --- Credentials & Secrets ---
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.cert
+*.p12
+*.pfx
+credentials*
+secret*
+**/secrets/**
+**/credentials/**
+
+# --- Backend (Python) ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+.venv/
+venv/
+env/
+*.so
+instance/
+.webassets-cache
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- Frontend (Node/TypeScript) ---
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+.pnpm-store/
+.pnpm-debug.log*
+
+# --- IDE & Editors ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# --- Infrastructure & Tools ---
+.terraform/
+.terraform.lock.hcl
+.playwright-mcp/
+
+# --- Nix ---
+result
+result-*
+
+# --- Docker ---
+docker-compose.override.yml
+
+# --- Logs ---
+*.log
