@@ -3,23 +3,44 @@ from datetime import datetime
 from typing import Optional
 import re
 
-from pydantic import BaseModel, field_validator, ConfigDict
+from pydantic import BaseModel, EmailStr, Field, field_validator, ConfigDict
 
 BASE64_IMAGE_REGEX = re.compile(r"^data:image\/(png|jpeg|jpg);base64,")
 
-class pUser(BaseModel):
+class pUserPublic(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: Optional[int] = None
     username: str
-    email: str
     full_name: Optional[str] = None
     bio: Optional[str] = None
     avatar_url: Optional[str] = None
     created_at: Optional[datetime] = None
+    is_staff: bool = False
+    is_superuser: bool = False
 
-class pUserWithPassword(pUser):
-    model_config = ConfigDict(from_attributes=True)
-    password: str
+class pUserMe(pUserPublic):
+    email: str
+
+def _check_bcrypt_length(v: str) -> str:
+    # bcrypt solo admite 72 bytes; por encima lanza ValueError
+    if len(v.encode("utf-8")) > 72:
+        raise ValueError("La contraseña no puede superar los 72 bytes en UTF-8")
+    return v
+
+class RegisterSchema(BaseModel):
+    username: str = Field(min_length=3, max_length=30, pattern=r"^[a-zA-Z0-9_]+$")
+    email: EmailStr = Field(max_length=50)
+    password: str = Field(min_length=8, max_length=128)
+    full_name: str = Field(min_length=1, max_length=64)
+    bio: str = ""
+
+    @field_validator("password")
+    @classmethod
+    def password_max_bytes(cls, v: str) -> str:
+        return _check_bcrypt_length(v)
+
+class ClaimAdminSchema(BaseModel):
+    code: str
 
 class StatusModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -40,6 +61,11 @@ class ChangePasswordSchema(BaseModel):
     old_password: str
     new_password: str
 
+    @field_validator("new_password")
+    @classmethod
+    def password_max_bytes(cls, v: str) -> str:
+        return _check_bcrypt_length(v)
+
 class ImageBase64Schema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     base64_string: str
@@ -59,7 +85,7 @@ class ImageBase64Schema(BaseModel):
 class SetAvatarSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    user_id: int
+    user_id: Optional[int] = None
     image_id: int
 
 class PostSchema(BaseModel):
@@ -67,7 +93,7 @@ class PostSchema(BaseModel):
     id: int
     title: str
     body: str
-    user: pUser
+    user: pUserPublic
     responded_to: Optional[PostSchema] = None
     is_post: bool
 

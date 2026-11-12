@@ -1,8 +1,10 @@
 
 export type User = {
+    is_staff: boolean;
+    is_superuser: boolean;
     id: number;
     username: string;
-    email: string;
+    email?: string;
     full_name: string;
     bio: string;
     avatar_url: string;

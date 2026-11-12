@@ -14,12 +14,11 @@ router = APIRouter(
 
 @router.post("/")
 async def login(data: LoginSchema) -> TokenSchema:
-    print("Start")
     async with AsyncSession(engine) as session:
         query = select(User).where(User.username == data.username).limit(1)
         results = await session.execute(query)
         user = results.scalar_one_or_none()
-    if user is None:
+    if user is None or not user.is_active:
         raise HTTPException(status_code=401, detail="User/Password Incorrect")
     if user.verify_password(data.password):
         encoded_jwt = jwt.encode({"username": user.username, "pwd_v": user.password_version}, SECRET_KEY, algorithm="HS256")
@@ -33,8 +32,11 @@ async def login(data: LoginSchema) -> TokenSchema:
              description = "Establece otra contraseña (requiere la anterior)",
              summary = "Cambia la contraseña")
 async def set_password(data: ChangePasswordSchema, user: User = Depends(get_current_user)) -> StatusModel:
-    if not user.verify_password(data.old_password):
-        return 401, StatusModel(status="Invalid Password")
-    
-    user.set_password(data.new_password)
+    async with AsyncSession(engine) as session:
+        result = await session.execute(select(User).where(User.id == user.id).with_for_update())
+        db_user = result.scalar_one()
+        if not db_user.verify_password(data.old_password):
+            raise HTTPException(status_code=401, detail="Invalid Password")
+        db_user.set_password(data.new_password)
+        await session.commit()
     return StatusModel()

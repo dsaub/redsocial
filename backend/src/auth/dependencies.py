@@ -11,17 +11,25 @@ security = HTTPBearer()
 
 async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> User:
     token = credentials.credentials
-    payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+        username = payload["username"]
+        pwd_v = payload["pwd_v"]
+    except (jwt.PyJWTError, KeyError):
+        raise HTTPException(
+            status_code = status.HTTP_401_UNAUTHORIZED,
+            detail = "Credenciales invalidas"
+        )
     async with AsyncSession(engine) as session:
-        query = select(User).options(selectinload(User.avatar)).where(User.username == payload["username"]).limit(1)
+        query = select(User).options(selectinload(User.avatar)).where(User.username == username).limit(1)
         result = await session.execute(query)
         user: User = result.scalar_one_or_none()
-        if user is None:
+        if user is None or not user.is_active:
             raise HTTPException(
                 status_code = status.HTTP_401_UNAUTHORIZED,
                 detail="Credenciales invalidas"
             )
-        if user.password_version != payload["pwd_v"]:
+        if user.password_version != pwd_v:
             raise HTTPException(
                 status_code = status.HTTP_401_UNAUTHORIZED,
                 detail = "Credenciales invalidas"

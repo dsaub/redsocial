@@ -1,65 +1,89 @@
 <script lang="ts" setup>
-import { ref } from 'vue'
-import axios from 'axios'
-import { useAuth } from '@/stores/auth'
-import { useToastStore } from '@/stores/toast'
-
-const { isAuthenticated } = useAuth()
-const toast = useToastStore()
-const title = ref('')
-const body = ref('')
-
+import { ref } from "vue";
+import axios from "axios";
+import type { Post } from "@/datatypes";
+import { authHeaders } from "@/globals";
+import { useAuth } from "@/stores/auth";
+import { useToastStore } from "@/stores/toast";
+import UserAvatar from "./UserAvatar.vue";
+const emit = defineEmits<{ created: [post: Post] }>();
+const { isAuthenticated, user } = useAuth();
+const toast = useToastStore();
+const title = ref("");
+const body = ref("");
+const sending = ref(false);
+const error = ref("");
 async function publish() {
-  if (!isAuthenticated.value) return
-  const token = localStorage.getItem('access_token')
+  if (
+    !isAuthenticated.value ||
+    sending.value ||
+    !title.value.trim() ||
+    !body.value.trim()
+  )
+    return;
+  const session = user.value?.id;
+  sending.value = true;
+  error.value = "";
   try {
-    await axios.post('/api/post', { title: title.value, body: body.value }, {
-      headers: { Authorization: `Bearer ${token}` }
-    })
-    toast.success('Publicacion creada')
-    title.value = ''
-    body.value = ''
+    const { data } = await axios.post<Post>(
+      "/api/post",
+      { title: title.value.trim(), body: body.value.trim() },
+      { headers: authHeaders() },
+    );
+    if (!isAuthenticated.value || session !== user.value?.id) return;
+    emit("created", data);
+    toast.success("Publicación creada");
+    title.value = "";
+    body.value = "";
   } catch {
-    toast.error('Error al publicar')
+    error.value =
+      "No se pudo publicar. Tu texto sigue aquí; inténtalo de nuevo.";
+  } finally {
+    sending.value = false;
   }
 }
 </script>
-
 <template>
-  <div class="create-card">
-    <h2 class="create-title">Crear publicacion</h2>
-    <input v-model="title" type="text" class="form-control" placeholder="Titulo..." />
-    <textarea v-model="body" class="form-control create-textarea" placeholder="Escribe algo..." rows="3" />
-    <div class="create-footer">
-      <button class="btn btn-primary" @click="publish">Publicar</button>
+  <section class="create-card" aria-labelledby="create-heading">
+    <div class="composer-heading">
+      <UserAvatar :src="user?.avatar_url" :name="user?.full_name" />
+      <div>
+        <h2 id="create-heading">Comparte algo con la comunidad</h2>
+        <p>Una idea, una pregunta, un pequeño descubrimiento.</p>
+      </div>
     </div>
-  </div>
+    <form @submit.prevent="publish">
+      <label for="post-title" class="form-label">Título</label>
+      <input
+        id="post-title"
+        v-model="title"
+        required
+        class="form-control"
+        placeholder="¿Qué tienes en mente?"
+        :disabled="sending"
+      />
+      <label for="post-body" class="form-label mt-3">Tu publicación</label>
+      <textarea
+        id="post-body"
+        v-model="body"
+        required
+        class="form-control create-textarea"
+        placeholder="Aquí empieza la conversación…"
+        rows="3"
+        :disabled="sending"
+      />
+      <p v-if="error" class="inline-error" role="alert">{{ error }}</p>
+      <div class="create-footer">
+        <span>Tu voz tiene un lugar aquí.</span
+        ><button
+          class="btn btn-primary"
+          type="submit"
+          :disabled="sending || !title.trim() || !body.trim()"
+        >
+          {{ sending ? "Publicando…" : "Publicar" }}
+          <span aria-hidden="true">↗</span>
+        </button>
+      </div>
+    </form>
+  </section>
 </template>
-
-<style scoped>
-.create-card {
-  background: var(--c-surface);
-  border-radius: var(--r);
-  border: 1px solid var(--c-border);
-  padding: 1.25rem 1.5rem;
-  margin-bottom: 1.5rem;
-}
-
-.create-title {
-  font-size: 1.1rem;
-  font-weight: 700;
-  margin: 0 0 .875rem;
-}
-
-.create-textarea {
-  margin-top: .625rem;
-  resize: vertical;
-  min-height: 80px;
-}
-
-.create-footer {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: .75rem;
-}
-</style>

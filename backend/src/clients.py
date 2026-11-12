@@ -1,6 +1,12 @@
+from __future__ import annotations
+
 import boto3
 import sys
-from mypy_boto3_s3 import S3Client
+from typing import TYPE_CHECKING
+
+# boto3-stubs es una dependencia de desarrollo: solo se importa para el tipado
+if TYPE_CHECKING:
+    from mypy_boto3_s3 import S3Client
 
 from botocore.config import Config
 from . import settings

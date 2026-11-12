@@ -1,0 +1,123 @@
+# Entorno de DESARROLLO de redsocial (para producción: deployment/docker-compose.yml).
+#
+#   docker compose up --build
+#
+#   Frontend (nginx, compilado en la imagen): http://localhost:5173
+#   API (FastAPI, reload): http://localhost:8080/docs
+#   RustFS consola:        http://localhost:9001/rustfs/console/  (rustfsadmin / rustfsadmin)
+#   Postgres:              localhost:5432
+#
+# Solo se montan como volumen backend/src, backend/migrations y backend/main.py,
+# así que los cambios de backend se recargan sin reconstruir la imagen; los cambios
+# del frontend requieren docker compose up --build frontend.
+# Las variables se pueden sobreescribir con un fichero .env junto a este archivo.
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-usuario}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-contra}
+      POSTGRES_DB: ${POSTGRES_DB:-database}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  # Almacenamiento compatible con S3
+  rustfs:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-rustfsadmin}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-rustfsadmin}
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - rustfs:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9000/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  # Crea el bucket y lo deja con lectura pública para servir las imágenes
+  rustfs-init:
+    image: amazon/aws-cli:latest
+    depends_on:
+      rustfs:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        aws s3api head-bucket --bucket "$$BUCKET_NAME" 2>/dev/null \
+          || aws s3api create-bucket --bucket "$$BUCKET_NAME"
+        aws s3api put-bucket-policy --bucket "$$BUCKET_NAME" --policy "{
+          \"Version\": \"2012-10-17\",
+          \"Statement\": [{
+            \"Effect\": \"Allow\",
+            \"Principal\": {\"AWS\": [\"*\"]},
+            \"Action\": [\"s3:GetObject\"],
+            \"Resource\": [\"arn:aws:s3:::$$BUCKET_NAME/*\"]
+          }]
+        }"
+    environment:
+      AWS_ENDPOINT_URL: http://rustfs:9000
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-rustfsadmin}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-rustfsadmin}
+      AWS_DEFAULT_REGION: us-east-1
+      BUCKET_NAME: ${BUCKET_NAME:-redsocial}
+
+  # El nombre "app" es el que usa el proxy de vite.config.ts
+  app:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      rustfs-init:
+        condition: service_completed_successfully
+    environment:
+      # DEBUG=True arranca uvicorn con --reload en lugar de gunicorn
+      DEBUG: ${DEBUG:-True}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-usuario}:${POSTGRES_PASSWORD:-contra}@db:5432/${POSTGRES_DB:-database}
+      SECRET_KEY: ${SECRET_KEY:-clave-solo-para-desarrollo}
+      ENDPOINT_URL: http://rustfs:9000
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-rustfsadmin}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-rustfsadmin}
+      BUCKET_NAME: ${BUCKET_NAME:-redsocial}
+      UPLOAD_DIR: uploads
+      # URL pública (desde el navegador) donde se sirven las imágenes
+      CUSTOM_MEDIA_URL: ${CUSTOM_MEDIA_URL:-http://localhost:9000/redsocial}
+      PYTHONUNBUFFERED: "1"
+    ports:
+      - "8080:8080"
+    volumes:
+      # Solo el código: el .venv de la imagen se conserva
+      - ./backend/src:/app/src
+      - ./backend/migrations:/app/migrations
+      - ./backend/main.py:/app/main.py
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - app
+      - rustfs
+    environment:
+      BUCKET_NAME: ${BUCKET_NAME:-redsocial}
+    ports:
+      - "5173:80"
+
+volumes:
+  postgres:
+  rustfs:

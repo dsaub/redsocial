@@ -1,117 +1,99 @@
 <script setup lang="ts">
-import { onMounted, ref, computed, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import { useAuth } from '@/stores/auth'
-import { refreshToken } from '@/globals'
-import Loader from '@/components/Loader.vue'
-import UploadAvatar from '@/components/UploadAvatar.vue'
+import { onMounted, ref } from "vue";
+import { useRouter } from "vue-router";
+import { useAuth } from "@/stores/auth";
+import { authHeaders, refreshToken } from "@/globals";
+import axios from "axios";
+import { useToastStore } from "@/stores/toast";
+import UserAvatar from "@/components/UserAvatar.vue";
+import UploadAvatar from "@/components/UploadAvatar.vue";
 
-const router = useRouter()
-const { isAuthenticated, user } = useAuth()
-const avatarBuster = ref(Date.now())
-const avatarLoading = ref(true)
+const router = useRouter();
+const toast = useToastStore();
+const code = ref("");
+const claiming = ref(false);
 
-const avatarSrc = computed(() => {
-  if (!user.value?.avatar_url) return ''
-  const sep = user.value.avatar_url.includes('?') ? '&' : '?'
-  return `${user.value.avatar_url}${sep}t=${avatarBuster.value}`
-})
+async function claimAdmin() {
+  if (!code.value.trim() || claiming.value) {
+    return;
+  }
+  claiming.value = true;
+  try {
+    await axios.post(
+      "/api/users/me/claim-admin",
+      { code: code.value },
+      {
+        headers: authHeaders(),
+      },
+    );
+    toast.success("Código canjeado correctamente");
+    code.value = "";
+  } catch (error) {
+    toast.error(
+      axios.isAxiosError(error) && error.response?.status === 403
+        ? "Código no válido"
+        : "No se pudo canjear el código",
+    );
+    return;
+  } finally {
+    claiming.value = false;
+  }
+  await refreshToken();
+}
 
-watch(avatarSrc, (v) => { avatarLoading.value = Boolean(v) })
-
+const { isAuthenticated, user } = useAuth();
 onMounted(async () => {
-  if (!isAuthenticated.value) await refreshToken()
-  if (!isAuthenticated.value) router.push('/login')
-})
+  if (!isAuthenticated.value) await refreshToken();
+  if (!isAuthenticated.value) router.push("/login");
+});
 </script>
 
 <template>
-  <div v-if="!isAuthenticated" />
-  <div v-else class="page-card profile-layout">
-    <div class="profile-top">
-      <div class="avatar-wrap">
-        <Loader v-if="avatarLoading" :show-text="false" class="avatar-loader" />
-        <img
-          :src="avatarSrc"
-          alt="Avatar"
-          class="profile-avatar"
-          :class="{ 'is-loading': avatarLoading }"
-          @load="avatarLoading = false"
-          @error="avatarLoading = false"
-        />
+  <div v-if="isAuthenticated" class="profile-page">
+    <p class="eyebrow">TU RINCÓN PERSONAL</p>
+    <div class="page-card profile-layout">
+      <div class="profile-banner">CADA PERSONA, UNA HISTORIA</div>
+      <div class="profile-content">
+        <div class="profile-top">
+          <UserAvatar
+            :src="user?.avatar_url"
+            :name="user?.full_name"
+            :size="100"
+          />
+          <div class="profile-info">
+            <h1 class="profile-name">{{ user?.full_name }}</h1>
+            <p class="profile-username">@{{ user?.username }}</p>
+          </div>
+          <UploadAvatar />
+        </div>
+        <div v-if="user?.bio" class="profile-bio">
+          <p>{{ user.bio }}</p>
+        </div>
+        <p v-if="user?.email" class="profile-email">
+          {{ user.email }} · Solo visible para ti
+        </p>
+        <section class="profile-settings">
+          <h2>Administración</h2>
+          <div v-if="user?.is_superuser" class="alert alert-success">
+            Eres administrador del sitio
+          </div>
+          <form v-else @submit.prevent="claimAdmin">
+            <label for="admin-code" class="form-label"
+              >Código de administrador</label
+            >
+            <input id="admin-code" v-model="code" class="form-control" />
+            <div class="form-text">
+              Si tienes un código de administrador, puedes canjearlo aquí.
+            </div>
+            <button
+              class="btn btn-primary mt-3"
+              :disabled="claiming || !code.trim()"
+            >
+              {{ claiming ? "Canjeando…" : "Canjear código" }}
+            </button>
+          </form>
+        </section>
       </div>
-      <div class="profile-info">
-        <h1 class="profile-name">{{ user?.full_name }}</h1>
-        <p class="profile-username">@{{ user?.username }}</p>
-      </div>
-      <UploadAvatar />
-    </div>
-    <div v-if="user?.bio" class="profile-bio">
-      <p>{{ user.bio }}</p>
     </div>
   </div>
 </template>
-
-<style scoped>
-.profile-layout { padding: 2rem; }
-
-.profile-top {
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-  flex-wrap: wrap;
-}
-
-.avatar-wrap {
-  width: 100px;
-  height: 100px;
-  position: relative;
-  flex-shrink: 0;
-}
-
-.profile-avatar {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 3px solid var(--c-border);
-}
-
-.profile-avatar.is-loading { opacity: 0; }
-
-.avatar-loader {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.profile-info { flex: 1; min-width: 0; }
-
-.profile-name {
-  font-size: 1.5rem;
-  font-weight: 700;
-  margin: 0;
-}
-
-.profile-username {
-  color: var(--c-text2);
-  margin: .15rem 0 0;
-  font-size: .95rem;
-}
-
-.profile-bio {
-  margin-top: 1.25rem;
-  padding: 1rem;
-  background: var(--c-bg);
-  border-radius: var(--r-sm);
-}
-
-.profile-bio p {
-  margin: 0;
-  color: var(--c-text2);
-  font-size: .9rem;
-  line-height: 1.6;
-}
-</style>

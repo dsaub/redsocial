@@ -1,10 +1,10 @@
 <template>
-  <div class="toast-wrapper">
+  <div class="toast-wrapper" role="status" aria-live="polite">
     <TransitionGroup name="toast">
       <div v-for="t in store.toasts" :key="t.id" class="toast-item" :class="`toast-${t.type}`">
         <span class="toast-dot" />
         <span class="toast-msg">{{ t.message }}</span>
-        <button class="toast-close" @click="store.remove(t.id)">&times;</button>
+        <button class="toast-close" aria-label="Cerrar notificación" @click="store.remove(t.id)">&times;</button>
         <div class="toast-bar" :style="{ animationDuration: t.timeout + 'ms' }" />
       </div>
     </TransitionGroup>
@@ -21,6 +21,7 @@ const store = useToastStore()
   position: fixed;
   top: 1rem;
   right: 1rem;
+  width: min(400px, calc(100vw - 2rem));
   z-index: 9999;
   display: flex;
   flex-direction: column;
@@ -38,16 +39,16 @@ const store = useToastStore()
   color: #fff;
   font-size: .875rem;
   font-weight: 500;
-  min-width: 300px;
-  max-width: 400px;
+  width: 100%;
+  min-width: 0;
   pointer-events: auto;
   overflow: hidden;
   box-shadow: var(--s-md);
 }
 
-.toast-success { background: #059669; }
-.toast-danger  { background: #dc2626; }
-.toast-info    { background: #2563eb; }
+.toast-success { background: #426345; }
+.toast-danger  { background: #a1332a; }
+.toast-info    { background: #365c70; }
 .toast-primary { background: var(--c-primary); }
 
 .toast-dot {
@@ -58,7 +59,7 @@ const store = useToastStore()
   flex-shrink: 0;
 }
 
-.toast-msg { flex: 1; }
+.toast-msg { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 .toast-close {
   background: none;

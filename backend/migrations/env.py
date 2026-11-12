@@ -22,6 +22,8 @@ target_metadata = Base.metadata
 
 db_url = os.environ.get("DATABASE_URL")
 if db_url:
+    # Alembic usa un motor síncrono: cambiamos el driver async por psycopg2
+    db_url = db_url.replace("+asyncpg", "+psycopg2")
     config.set_main_option("sqlalchemy.url", db_url)
 
 

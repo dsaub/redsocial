@@ -46,9 +46,7 @@ frontend/dist/
 .DS_Store
 Thumbs.db
 
-# --- Infrastructure & Tools ---
-.terraform/
-.terraform.lock.hcl
+# --- Tools ---
 .playwright-mcp/
 
 # --- Nix ---
@@ -60,3 +58,6 @@ docker-compose.override.yml
 
 # --- Logs ---
 *.log
+
+# --- Archives ---
+*.tar

@@ -1,0 +1,9 @@
+node_modules
+dist
+.devcontainer
+*.png
+flake.nix
+
+*.tar
+.venv
+.env

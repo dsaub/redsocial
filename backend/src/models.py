@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import List, Optional
 
 import bcrypt
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, func, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from . import settings
@@ -16,9 +16,10 @@ class Base(DeclarativeBase):
     pass
 class User(Base):
     __tablename__ = "user_account"
+    __table_args__ = (Index("uq_user_account_email_lower", func.lower(text("email")), unique=True),)
     id: Mapped[int] = mapped_column(primary_key=True)
 
-    username: Mapped[str] = mapped_column(String(30), nullable=False)
+    username: Mapped[str] = mapped_column(String(30), nullable=False, unique=True)
     email: Mapped[str] = mapped_column(String(50), nullable=False)
     password_hash: Mapped[str] = mapped_column(String(128), nullable=False)
     password_version: Mapped[int] = mapped_column(Integer, default=0)
@@ -81,4 +82,12 @@ class Image(Base):
     uploader: Mapped["User"] = relationship(
         back_populates="images",
         foreign_keys=[uploader_id],
+    )
+
+class SiteSetting(Base):
+    __tablename__ = "site_setting"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

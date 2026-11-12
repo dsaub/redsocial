@@ -1,0 +1,10 @@
+.venv
+__pycache__
+.devcontainer
+.agents
+.github
+flake.nix
+.env
+
+*.tar
+node_modules
